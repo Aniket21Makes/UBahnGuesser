@@ -1,0 +1,570 @@
+!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>U-Bahn Guesser</title>
+    <style>
+        :root {
+            --color-background: #121213;
+            --color-text: #ffffff;
+            --color-border: #3a3a3c;
+            --key-bg: #818384;
+            --key-text: #ffffff;
+            --color-correct: #538d4e;
+            --color-present: #b59f3b;
+            --color-absent: #3a3a3c;
+            --font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        html {
+            box-sizing: border-box;
+        }
+
+        *, *:before, *:after {
+            box-sizing: inherit;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--color-background);
+            color: var(--color-text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100vh;
+            margin: 0;
+            padding: 0 10px;
+        }
+
+        .header {
+            width: 100%;
+            text-align: center;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 2.2rem;
+            font-weight: bold;
+            letter-spacing: 0.05em;
+        }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+            padding: 10px 0;
+            overflow: auto;
+        }
+
+        #board {
+            display: grid;
+            gap: 6px;
+            padding: 10px;
+        }
+
+        .row {
+            display: grid;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .tile {
+            width: 55px;
+            height: 55px;
+            border: 2px solid var(--color-border);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        
+        .tile.space {
+            background: none;
+            border: none;
+        }
+
+        .tile.filled {
+            border-color: #565758;
+            animation: pop 0.1s ease-in-out;
+        }
+        
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .tile.flip {
+            transform: rotateX(180deg);
+        }
+
+        .tile .front, .tile .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .tile .back {
+            transform: rotateX(180deg);
+        }
+
+        .tile.correct .back { background-color: var(--color-correct); border-color: var(--color-correct); }
+        .tile.present .back { background-color: var(--color-present); border-color: var(--color-present); }
+        .tile.absent .back { background-color: var(--color-absent); border-color: var(--color-absent); }
+
+        #keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px 0;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .key-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .key {
+            font-family: inherit;
+            font-weight: bold;
+            border: 0;
+            padding: 0;
+            height: 58px;
+            flex-grow: 1;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 1rem;
+            background-color: var(--key-bg);
+            color: var(--key-text);
+            transition: background-color 0.2s;
+        }
+
+        .key.large { flex-grow: 1.5; font-size: 0.8rem; }
+        .key.correct { background-color: var(--color-correct); }
+        .key.present { background-color: var(--color-present); }
+        .key.absent { background-color: var(--color-absent); }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #2c2c2d;
+            padding: 20px 40px;
+            border-radius: 10px;
+            text-align: center;
+            animation: fadeIn 0.3s;
+        }
+        
+        .modal-content h2 { margin-top: 0; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .footer-credit {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            text-align: right;
+            color: #818384;
+            font-size: 0.9rem;
+        }
+
+        .footer-credit p {
+            margin: 0;
+        }
+
+        .footer-credit .twitter-handle {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .footer-credit .twitter-handle svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        @media (max-width: 480px) {
+            .tile { width: 45px; height: 45px; font-size: 1.5rem; }
+            .key { height: 50px; }
+            .header h1 { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>U-Bahn Guesser</h1>
+    </div>
+
+    <div id="game-container">
+        <div id="board"></div>
+    </div>
+
+    <div id="keyboard"></div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title"></h2>
+            <p id="modal-message"></p>
+            <p>Come back tomorrow for a new puzzle!</p>
+        </div>
+    </div>
+
+    <footer class="footer-credit">
+        <p><em>Created by Aniket</em></p>
+        <div class="twitter-handle">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <g>
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                </g>
+            </svg>
+            <span>@AniketT21</span>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const boardElement = document.getElementById('board');
+            const keyboardElement = document.getElementById('keyboard');
+            const modal = document.getElementById('modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalMessage = document.getElementById('modal-message');
+
+            const MAX_GUESSES = 5;
+            const FLIP_ANIMATION_DURATION = 300;
+
+            // U-BAHN STATIONS ONLY
+            const STATION_NAMES = [
+                'GARCHING', 'FRÖTTMANING', 'KIEFERNGARTEN', 'FREIMANN', 'STUDENTENSTADT', 'ALTE HEIDE',
+                'NORDFRIEDHOF', 'DIETLINDENSTRASSE', 'MÜNCHNER FREIHEIT', 'GISELASTRASSE', 'UNIVERSITÄT',
+                'ODEONSPLATZ', 'MARIENPLATZ', 'SENDLINGER TOR', 'GOETHEPLATZ', 'POCCISTRASSE',
+                'IMPLERSTRASSE', 'BRUDERMÜHLSTRASSE', 'THALKIRCHEN', 'OBERSENDLING', 'AIDENBACHSTRASSE',
+                'MACHTLFINGER STRASSE', 'FORSTENRIEDER ALLEE', 'BASLER STRASSE', 'FÜRSTENRIED WEST',
+                'FELDMOCHING', 'HASENBERGL', 'DÜLFERSTRASSE', 'HARTHOF', 'AM HART', 'FRANKFURTER RING',
+                'MILBERTSHOFEN', 'SCHEIDPLATZ', 'HOHENZOLLERNPLATZ', 'JOSEPHSPLATZ', 'THERESIENSTRASSE',
+                'HAUPTBAHNHOF', 'KÖNIGSPLATZ', 'ROTKREUZPLATZ', 'GERN', 'WESTFRIEDHOF',
+                'GEORG-BRAUCHLE-RING', 'OLYMPIAZENTRUM', 'PETUELRING', 'MOOSACH', 'MOOSACHER ST-MARTIN-PLATZ',
+                'OLYMPIA-EINKAUFSZENTRUM', 'OBERWIESENFELD', 'WESTENDSTRASSE', 'HEIMERANPLATZ', 'SCHWANTHALERHÖHE',
+                'LAIMER PLATZ', 'FRIEDENHEIMER STRASSE', 'HOLZAPFELKREUTH', 'GROSSHADERN', 'KLINIKUM GROSSHADERN',
+                'NEUPERLACH SÜD', 'THERESE-GIEHSE-ALLEE', 'NEUPERLACH ZENTRUM', 'QUIDDESTRASSE',
+                'MICHAELIBAD', 'INNSBRUCKER RING', 'OSTBAHNHOF', 'MAX-WEBER-PLATZ', 'LEHEL', 'KARLSPLATZ',
+                'ARABELLAPARK', 'RICHARD-STRAUSS-STRASSE', 'BÖHMERWALDPLATZ', 'PRINZREGENTENPLATZ',
+                'MESSESTADT WEST', 'MESSESTADT OST', 'TRUDERING', 'KREILLERSTRASSE', 'JOSEPHSBURG',
+                'MANGFALLPLATZ', 'ST-QUIRIN-PLATZ', 'WETTERSTEINPLATZ', 'SILBERHORNSTRASSE',
+                'KOLUMBUSPLATZ', 'CANDIDPLATZ', 'GIESING'
+            ].map(name => name.toUpperCase().replace(/ß/g, 'SS').replace(/Ü/g, 'UE').replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/STRASSE/g, 'STR'));
+
+            let secretWord = '';
+            let wordLength = 0;
+            let currentRowIndex = 0;
+            let currentTileIndex = 0;
+            let isGameOver = false;
+            let guesses = [];
+
+            function init() {
+                secretWord = getDailyWord();
+                wordLength = secretWord.length;
+                
+                currentRowIndex = 0;
+                currentTileIndex = 0;
+                isGameOver = false;
+                guesses = Array(MAX_GUESSES).fill(null).map(() => Array(wordLength).fill(''));
+
+                boardElement.innerHTML = '';
+                keyboardElement.innerHTML = '';
+                
+                createBoard();
+                createKeyboard();
+                addEventListeners();
+                hideModal();
+                skipSpacesInFirstRow();
+            }
+
+            function getDailyWord() {
+                const startDate = new Date('2024-01-01');
+                const today = new Date();
+                const diffTime = Math.abs(today - startDate);
+                const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                return STATION_NAMES[diffDays % STATION_NAMES.length];
+            }
+
+            function createBoard() {
+                boardElement.style.gridTemplateRows = `repeat(${MAX_GUESSES}, 1fr)`;
+                for (let i = 0; i < MAX_GUESSES; i++) {
+                    const row = document.createElement('div');
+                    row.className = 'row';
+                    row.style.gridTemplateColumns = `repeat(${wordLength}, auto)`;
+                    for (let j = 0; j < wordLength; j++) {
+                        const tile = document.createElement('div');
+                        if (secretWord[j] === ' ' || secretWord[j] === '-') {
+                            tile.className = 'tile space';
+                        } else {
+                            tile.className = 'tile';
+                            const front = document.createElement('div');
+                            front.className = 'front';
+                            const back = document.createElement('div');
+                            back.className = 'back';
+                            tile.appendChild(front);
+                            tile.appendChild(back);
+                        }
+                        row.appendChild(tile);
+                    }
+                    boardElement.appendChild(row);
+                }
+            }
+            
+            function createKeyboard() {
+                const keys = [
+                    'q w e r t z u i o p',
+                    'a s d f g h j k l',
+                    'enter y x c v b n m backspace'
+                ];
+                keys.forEach(rowStr => {
+                    const row = document.createElement('div');
+                    row.className = 'key-row';
+                    rowStr.split(' ').forEach(key => {
+                        const button = document.createElement('button');
+                        button.className = 'key';
+                        button.textContent = key;
+                        button.dataset.key = key.toUpperCase();
+                        if (key === 'enter' || key === 'backspace') {
+                            button.classList.add('large');
+                        }
+                        row.appendChild(button);
+                    });
+                    keyboardElement.appendChild(row);
+                });
+            }
+
+            function addEventListeners() {
+                document.addEventListener('keydown', handleKeyPress);
+                keyboardElement.addEventListener('click', handleVirtualKeyboard);
+            }
+
+            function skipSpacesInFirstRow() {
+                for(let i = 0; i < wordLength; i++) {
+                    if (secretWord[i] === ' ' || secretWord[i] === '-') {
+                        guesses[currentRowIndex][i] = secretWord[i];
+                    }
+                }
+            }
+
+            function handleKeyPress(e) {
+                if (isGameOver) return;
+                const key = e.key.toUpperCase();
+                if (key === 'ENTER') {
+                    submitGuess();
+                } else if (key === 'BACKSPACE' || key === 'DELETE') {
+                    deleteLetter();
+                } else if (key.match(/^[A-Z]$/)) {
+                    addLetter(key);
+                }
+            }
+
+            function handleVirtualKeyboard(e) {
+                if (isGameOver) return;
+                const key = e.target.dataset.key;
+                if (!key) return;
+
+                if (key === 'ENTER') {
+                    submitGuess();
+                } else if (key === 'BACKSPACE') {
+                    deleteLetter();
+                } else {
+                    addLetter(key);
+                }
+            }
+
+            function addLetter(letter) {
+                if (currentTileIndex >= wordLength) return;
+
+                while(secretWord[currentTileIndex] === ' ' || secretWord[currentTileIndex] === '-') {
+                    currentTileIndex++;
+                    if (currentTileIndex >= wordLength) return;
+                }
+
+                guesses[currentRowIndex][currentTileIndex] = letter;
+                const tile = getTile(currentRowIndex, currentTileIndex);
+                tile.querySelector('.front').textContent = letter;
+                tile.classList.add('filled');
+                currentTileIndex++;
+            }
+
+            function deleteLetter() {
+                if (currentTileIndex <= 0) return;
+                
+                currentTileIndex--;
+
+                while(secretWord[currentTileIndex] === ' ' || secretWord[currentTileIndex] === '-') {
+                    currentTileIndex--;
+                    if (currentTileIndex < 0) return;
+                }
+
+                guesses[currentRowIndex][currentTileIndex] = '';
+                const tile = getTile(currentRowIndex, currentTileIndex);
+                tile.querySelector('.front').textContent = '';
+                tile.classList.remove('filled');
+            }
+
+            function submitGuess() {
+                if (isGameOver) return;
+                const guessLength = guesses[currentRowIndex].filter(l => l && l !== ' ' && l !== '-').length;
+                const secretLength = secretWord.split('').filter(l => l !== ' ' && l !== '-').length;
+
+                if (guessLength !== secretLength) {
+                    return;
+                }
+
+                const guess = guesses[currentRowIndex].join('');
+                const evaluation = evaluateGuess(guess);
+                flipTiles(evaluation);
+            }
+
+            function evaluateGuess(guess) {
+                const result = Array(wordLength).fill('absent');
+                const secretLetters = secretWord.split('');
+                const guessLetters = guess.split('');
+
+                for (let i = 0; i < wordLength; i++) {
+                    if (secretWord[i] === ' ' || secretWord[i] === '-') {
+                        result[i] = 'space';
+                        continue;
+                    }
+                    if (guessLetters[i] === secretLetters[i]) {
+                        result[i] = 'correct';
+                        secretLetters[i] = null;
+                        guessLetters[i] = null;
+                    }
+                }
+
+                for (let i = 0; i < wordLength; i++) {
+                    if (guessLetters[i] !== null && result[i] !== 'space') {
+                        const presentIndex = secretLetters.indexOf(guessLetters[i]);
+                        if (presentIndex !== -1) {
+                            result[i] = 'present';
+                            secretLetters[presentIndex] = null;
+                        }
+                    }
+                }
+                return result;
+            }
+
+            function flipTiles(evaluation) {
+                const rowTiles = boardElement.children[currentRowIndex].children;
+                let checkWin = true;
+
+                evaluation.forEach((status, index) => {
+                    if (status === 'space') return;
+
+                    setTimeout(() => {
+                        const tile = rowTiles[index];
+                        const back = tile.querySelector('.back');
+                        back.textContent = tile.querySelector('.front').textContent;
+                        tile.classList.add('flip', status);
+                        updateKeyboard(guesses[currentRowIndex][index], status);
+                    }, index * FLIP_ANIMATION_DURATION / 2);
+
+                    if (status !== 'correct') {
+                        checkWin = false;
+                    }
+                });
+
+                setTimeout(() => {
+                    if (checkWin) {
+                        endGame(true);
+                    } else if (currentRowIndex >= MAX_GUESSES - 1) {
+                        endGame(false);
+                    } else {
+                        currentRowIndex++;
+                        currentTileIndex = 0;
+                        for(let i = 0; i < wordLength; i++) {
+                            if (secretWord[i] === ' ' || secretWord[i] === '-') {
+                                guesses[currentRowIndex][i] = secretWord[i];
+                            }
+                        }
+                    }
+                }, FLIP_ANIMATION_DURATION * wordLength / 2);
+            }
+            
+            function updateKeyboard(letter, status) {
+                const key = keyboardElement.querySelector(`[data-key="${letter}"]`);
+                if (!key) return;
+
+                const currentStatus = key.classList.contains('correct') ? 'correct' :
+                                      key.classList.contains('present') ? 'present' :
+                                      key.classList.contains('absent') ? 'absent' : null;
+
+                if (status === 'correct' || 
+                   (status === 'present' && currentStatus !== 'correct') ||
+                   (status === 'absent' && !currentStatus)) {
+                    key.classList.remove('present', 'absent');
+                    key.classList.add(status);
+                }
+            }
+
+            function endGame(isWin) {
+                isGameOver = true;
+                setTimeout(() => {
+                    if (isWin) {
+                        showModal('You Win!', `The station was ${secretWord}!`);
+                    } else {
+                        showModal('Better luck next time!', `The correct station was: ${secretWord}`);
+                    }
+                }, 500);
+            }
+
+            function showModal(title, message) {
+                modalTitle.textContent = title;
+                modalMessage.textContent = message;
+                modal.style.display = 'flex';
+            }
+
+            function hideModal() {
+                modal.style.display = 'none';
+            }
+            
+            function getTile(row, col) {
+                return boardElement.children[row].children[col];
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
